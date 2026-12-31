@@ -13,6 +13,7 @@ import com.trendenden.backend.friend.dto.FriendResponse;
 import com.trendenden.backend.friend.entity.FriendshipStatus;
 import com.trendenden.backend.friend.entity.Friendship;
 
+import com.trendenden.backend.realtime.AfterCommit;
 import com.trendenden.backend.realtime.presence.PresenceService;
 import com.trendenden.backend.user.repository.UserRepository;
 import com.trendenden.backend.user.entity.User;
@@ -164,7 +165,8 @@ public class FriendService {
     }
 
     // Live list changes for the other user (not saved, not a notification).
+    // After the commit: on REMOVED the other user reloads the unread counts, and must not see the friendship.
     private void pushFriends(UUID to, Map<String, Object> body) {
-        messaging.convertAndSendToUser(to.toString(), "/queue/friends", body);
+        AfterCommit.run(() -> messaging.convertAndSendToUser(to.toString(), "/queue/friends", body));
     }
 }
