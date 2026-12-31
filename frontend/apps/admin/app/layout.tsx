@@ -16,6 +16,8 @@ const fontSans = Geist({
 const jetbrainsMono = JetBrains_Mono({
   subsets: ["latin"],
   variable: "--font-mono",
+  // Only some headings use it, so pages without one would preload it for nothing.
+  preload: false,
 })
 
 export default function RootLayout({

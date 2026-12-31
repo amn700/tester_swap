@@ -1,6 +1,5 @@
 "use client"
 
-import "../_components/zod-config"
 import { useCallback, useEffect, useRef, useState } from "react"
 import { useAuth } from "@/components/auth-provider"
 import {

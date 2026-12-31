@@ -172,6 +172,7 @@ export function MemberProfile({ memberId }: { memberId: string }) {
               <label className="flex flex-col gap-1.5 border-t pt-4 text-xs text-muted-foreground">
                 Role
                 <select
+                  name="role"
                   value={member.role}
                   disabled={isWorking}
                   onChange={(event) => {

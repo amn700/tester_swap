@@ -92,6 +92,7 @@ export function MembersDirectory() {
             <div className="relative min-w-0 flex-1">
               <MagnifyingGlassIcon className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
               <Input
+                name="search"
                 type="search"
                 value={typed}
                 onChange={(event) => setTyped(event.target.value)}
@@ -103,6 +104,7 @@ export function MembersDirectory() {
             <label className="flex items-center gap-2 text-xs text-muted-foreground">
               Role
               <select
+                name="role"
                 value={role}
                 onChange={(event) => {
                   setRole(event.target.value as Role | "")
@@ -119,6 +121,7 @@ export function MembersDirectory() {
             <label className="flex items-center gap-2 text-xs text-muted-foreground">
               Status
               <select
+                name="status"
                 value={status}
                 onChange={(event) => {
                   setStatus(event.target.value as AccountStatus | "")

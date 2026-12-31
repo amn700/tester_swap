@@ -1,4 +1,4 @@
-import "../../_components/zod-config"
+import "@/lib/zod-config"
 import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types"
 import { z } from "zod"
 

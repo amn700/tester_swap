@@ -1,5 +1,6 @@
 "use client"
 
+import "@/lib/zod-config"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { LockKeyIcon } from "@phosphor-icons/react"
 import * as React from "react"

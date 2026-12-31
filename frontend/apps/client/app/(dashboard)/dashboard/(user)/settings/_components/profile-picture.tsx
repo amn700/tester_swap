@@ -81,6 +81,7 @@ function PictureButtons({
       <input
         ref={input}
         type="file"
+          name="avatar"
         accept={AVATAR_TYPES}
         className="sr-only"
         tabIndex={-1}

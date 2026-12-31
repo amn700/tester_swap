@@ -20,6 +20,7 @@ export function BoardTitleBar({
   return (
     <div className="whiteboard-title-bar whiteboard-island">
       <input
+        name="board-title"
         value={title}
         readOnly={viewMode}
         onChange={(event) => onRename(event.target.value)}

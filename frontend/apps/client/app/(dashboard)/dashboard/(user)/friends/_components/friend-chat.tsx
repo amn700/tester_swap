@@ -239,6 +239,7 @@ export function FriendChat({
         )}
         <div className="flex min-w-0 items-end gap-2">
           <textarea
+            name="message"
             rows={1}
             aria-label={`Message ${name}`}
             aria-describedby={

@@ -1,4 +1,4 @@
-import "./zod-config"
+import "@/lib/zod-config"
 import { z } from "zod"
 
 export const PRESENCE_PING = "session-presence-ping"

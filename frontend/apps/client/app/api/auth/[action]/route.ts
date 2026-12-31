@@ -86,10 +86,23 @@ function noSessionResponse() {
   return response
 }
 
+// Chrome logs every 4xx as a console error. A wrong password or a taken email is
+// an expected answer to these forms, so it goes out as a 200 with the refusal in
+// the body; authRequest turns it back into an error with its real status.
+// Rate limits and server failures keep their status.
+function refusalResponse(status: number, payload: unknown) {
+  if (status < 400 || status >= 500 || status === 429) {
+    return NextResponse.json(payload, { status })
+  }
+  return NextResponse.json({
+    refused: { ...(isRecord(payload) ? payload : {}), status },
+  })
+}
+
 async function completeLogin(upstream: Response) {
   const payload = await readBackendPayload(upstream)
   if (!upstream.ok) {
-    return NextResponse.json(payload, { status: upstream.status })
+    return refusalResponse(upstream.status, payload)
   }
   if (!isRecord(payload)) {
     return errorResponse(502, "INVALID_RESPONSE", "SkillSwap sent an answer this page couldn’t read. Try again.")
@@ -146,6 +159,9 @@ export async function POST(
         "API_UNAVAILABLE",
         "Could not reach the account service."
       )
+    }
+    if (!upstream.ok) {
+      return refusalResponse(upstream.status, await readBackendPayload(upstream))
     }
     return NextResponse.json(await readBackendPayload(upstream), {
       status: upstream.status,

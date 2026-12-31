@@ -43,6 +43,7 @@ function OverviewContent() {
           <label className="flex items-center gap-2 text-xs text-muted-foreground">
             Last
             <select
+              name="days"
               value={days}
               onChange={(event) => setDays(Number(event.target.value) as (typeof WINDOWS)[number])}
               className="h-9 border border-input bg-background px-3 text-xs text-foreground"

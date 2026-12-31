@@ -4,7 +4,6 @@ import { useEffect, useLayoutEffect, useRef } from "react"
 import { PaperPlaneRightIcon, XIcon } from "@phosphor-icons/react"
 import { Button } from "@workspace/ui/components/button"
 import { Input } from "@workspace/ui/components/input"
-import { ScrollArea } from "@workspace/ui/components/scroll-area"
 import { SheetTitle } from "@workspace/ui/components/sheet"
 import type { SessionChatMessage } from "@/lib/session-chat-api"
 import { MessageList } from "./message-list"
@@ -105,7 +104,11 @@ export function ChatPanelContent({
         </Button>
       </header>
 
-      <ScrollArea className="min-h-0 flex-1 overflow-hidden px-4">
+      <div
+        data-slot="scroll-area-viewport"
+        tabIndex={0}
+        className="min-h-0 flex-1 overflow-y-auto px-4 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset"
+      >
         <div
           role="log"
           aria-label="Session messages"
@@ -137,7 +140,7 @@ export function ChatPanelContent({
           />
           <div ref={bottomRef} />
         </div>
-      </ScrollArea>
+      </div>
 
       <div className="shrink-0 border-t bg-background/60 p-3">
         <form
@@ -148,6 +151,7 @@ export function ChatPanelContent({
           }}
         >
           <Input
+            name="message"
             value={draft}
             onChange={(event) => onDraftChange(event.currentTarget.value)}
             placeholder="Type a message..."

@@ -585,6 +585,7 @@ export function LessonForm({ lesson }: { lesson?: Lesson }) {
                           name="category"
                           render={({ field }) => (
                             <Select
+                              name={field.name}
                               value={field.value ?? null}
                               onValueChange={(value) =>
                                 field.onChange(value ?? undefined)

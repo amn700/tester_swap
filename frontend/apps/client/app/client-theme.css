@@ -104,6 +104,11 @@ body {
     }
 }
 
+[data-slot="scroll-area-viewport"] {
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
+}
+
 a:focus-visible {
     outline: 2px solid var(--ring);
     outline-offset: 2px;

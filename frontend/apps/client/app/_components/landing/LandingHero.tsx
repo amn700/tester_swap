@@ -17,6 +17,8 @@ function HeroArtwork() {
         alt=""
         aria-hidden="true"
         className="pointer-events-none absolute top-0 left-0 h-full w-full object-cover"
+        // Without this, every page that prefetches "/" preloads the image too.
+        fetchPriority="low"
         src="/skill-objects.svg"
       />
       <div

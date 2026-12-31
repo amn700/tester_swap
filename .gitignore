@@ -1,0 +1,6 @@
+# Secrets and local data: never commit these
+/.env
+/backups/
+/infra/webserver/auth/.htpasswd
+/infra/webserver/ssl/*
+!/infra/webserver/ssl/.gitkeep

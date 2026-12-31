@@ -33,7 +33,39 @@ const channel =
 let refreshPromise: Promise<string | null> | null = null
 const accessTokenListeners = new Set<(token: string | null) => void>()
 
+// The newest token and when to replace it. Counted from when it arrived, so a
+// wrong clock on this device doesn't matter.
+let latest: { token: string; staleAt: number } | null = null
+const REFRESH_EARLY_MS = 30_000
+
+function getLifetimeMs(token: string) {
+  try {
+    const payload = token.split(".")[1] ?? ""
+    const { iat, exp } = JSON.parse(
+      atob(payload.replace(/-/g, "+").replace(/_/g, "/"))
+    )
+    const lifetime = (exp - iat) * 1000
+    return lifetime > 0 ? lifetime : Infinity
+  } catch {
+    return Infinity
+  }
+}
+
+// Refreshes an expired token before it is sent, instead of after a 401.
+export async function getFreshAccessToken(token: string): Promise<string> {
+  if (!latest) return token
+  if (Date.now() < latest.staleAt) return latest.token
+  return (await refreshAccessToken().catch(() => null)) ?? token
+}
+
 export function setAccessToken(token: string | null) {
+  if (!token) {
+    latest = null
+  } else if (token !== latest?.token) {
+    const lifetime = getLifetimeMs(token)
+    const early = Math.min(REFRESH_EARLY_MS, lifetime / 2)
+    latest = { token, staleAt: Date.now() + lifetime - early }
+  }
   accessTokenListeners.forEach((listener) => listener(token))
 }
 
@@ -64,6 +96,12 @@ export function subscribeToAccessToken(
   return () => {
     accessTokenListeners.delete(listener)
   }
+}
+
+function asRecord(value: unknown): Record<string, unknown> {
+  return typeof value === "object" && value !== null
+    ? (value as Record<string, unknown>)
+    : {}
 }
 
 export async function authRequest<T>(
@@ -104,13 +142,12 @@ export async function authRequest<T>(
     )
   }
 
-  if (!response.ok) {
-    const error =
-      typeof payload === "object" && payload !== null
-        ? (payload as Record<string, unknown>)
-        : {}
+  const answer = asRecord(payload)
+  const refused = "refused" in answer ? asRecord(answer.refused) : null
+  if (!response.ok || refused) {
+    const error = refused ?? answer
     throw new AuthClientError(
-      response.status,
+      typeof refused?.status === "number" ? refused.status : response.status,
       typeof error.code === "string" ? error.code : "HTTP_ERROR",
       typeof error.message === "string"
         ? error.message

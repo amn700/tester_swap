@@ -31,7 +31,7 @@ import { formatRole, initials } from "@/lib/format"
 const workspaceLinks = [
   { label: "Overview", href: "/dashboard", icon: ChartPieIcon },
   { label: "Members", href: "/community/members", icon: UsersThreeIcon },
-  { label: "Categories", href: "/marketplace/categories", icon: GraduationCapIcon },
+  { label: "Categories", href: "/categories", icon: GraduationCapIcon },
   { label: "Reports", href: "/community/reports", icon: ShieldWarningIcon },
 ]
 

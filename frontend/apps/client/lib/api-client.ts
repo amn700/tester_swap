@@ -1,4 +1,4 @@
-import { refreshAccessToken } from "./auth-client"
+import { getFreshAccessToken, refreshAccessToken } from "./auth-client"
 import { API_BASE_URL } from "./api-config"
 
 export class ApiError extends Error {
@@ -86,6 +86,13 @@ async function sendWithRefresh(
   path: string,
   options?: ApiRequestOptions
 ): Promise<Response> {
+  if (options?.accessToken && typeof window !== "undefined") {
+    options = {
+      ...options,
+      accessToken: await getFreshAccessToken(options.accessToken),
+    }
+  }
+
   const response = await sendRequest(path, options)
   if (
     response.status !== 401 ||

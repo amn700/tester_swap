@@ -445,6 +445,8 @@ export default function CalendarProvider({
       weekStartsOn={1}
       navButtonVariant="outline"
       navButtonSize="default"
+      // The custom ones move with JavaScript on every scroll, which Firefox reports.
+      scrollbars="native"
     >
       {children}
       {isLoading && (
