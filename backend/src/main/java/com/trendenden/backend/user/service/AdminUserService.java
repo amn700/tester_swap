@@ -50,6 +50,7 @@ public class AdminUserService {
 	private final UserService userService;
 	private final CurrentUser currentUser;
 	private final SessionRevoker sessionRevoker;
+	private final AvatarService avatarService;
 	private final ApplicationEventPublisher events;
 
 	@Transactional(readOnly = true)
@@ -152,6 +153,7 @@ public class AdminUserService {
 		refuseWhenTargetIsAdmin(target);
 
 		sessionRevoker.revokeAllForUser(id);
+		avatarService.forgetPicture(target);
 		userRepository.delete(target);
 		log.warn("{} deleted account {} ({})", actor.id(), id, target.getUsername());
 	}

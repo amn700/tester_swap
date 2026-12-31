@@ -101,11 +101,11 @@ export function ProfileSection({
       const updated = await updateProfile(
         {
           displayName: draft.displayName.trim() || user.displayName,
-          firstName: draft.firstName.trim() || null,
-          lastName: draft.lastName.trim() || null,
-          bio: draft.bio.trim() || null,
+          firstName: draft.firstName.trim(),
+          lastName: draft.lastName.trim(),
+          bio: draft.bio.trim(),
           avatarUrl: user.avatarUrl,
-          timezone: draft.timezone || null,
+          timezone: draft.timezone,
         },
         accessToken
       )

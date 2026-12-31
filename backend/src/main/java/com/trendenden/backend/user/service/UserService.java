@@ -79,28 +79,16 @@ public class UserService {
 			}
 		}
 
-		// A client that loads the profile and sends it back (PATCH replaces) also sends
-		// the default URL; storing it would freeze today's default forever.
-		String avatarUrl = trimToNull(request.avatarUrl());
-		if (User.DEFAULT_AVATAR_URL.equals(avatarUrl)) {
-			avatarUrl = null;
-		}
-		// An uploaded picture is set by uploading it, never by naming its file. Otherwise
-		// anyone could point their profile at another member's file, and removing "their"
-		// avatar would then delete it. Sending back your own current value is fine.
-		if (avatarUrl != null && avatarUrl.startsWith(AvatarService.URL_PREFIX)
-				&& !avatarUrl.equals(user.getAvatarUrl())) {
-			throw new BadRequestException("INVALID_AVATAR_URL",
-					"Upload a picture instead of naming a stored file.");
-		}
+		changeAvatar(user, request.avatarUrl());
 
+		// A field left out (null) keeps its value; an empty one is cleared. The display
+		// name is required, so an empty one is ignored.
 		user.updateProfile(
 				StringUtils.hasText(request.displayName()) ? request.displayName().trim() : null,
-				trimToNull(request.firstName()),
-				trimToNull(request.lastName()),
-				trimToNull(request.bio()),
-				avatarUrl,
-				trimToNull(request.timezone()));
+				merge(request.firstName(), user.getFirstName()),
+				merge(request.lastName(), user.getLastName()),
+				merge(request.bio(), user.getBio()),
+				merge(request.timezone(), user.getTimezone()));
 		return user;
 	}
 
@@ -110,6 +98,32 @@ public class UserService {
 	 */
 	private String normalise(String value) {
 		return value == null ? null : value.trim().toLowerCase(Locale.ROOT);
+	}
+
+	/** The value to store: the current one when the field was left out. */
+	private String merge(String requested, String current) {
+		return requested == null ? current : trimToNull(requested);
+	}
+
+	/**
+	 * A picture is set by uploading it, never by sending a URL: a free URL could point at
+	 * another member's file, at an outside site or at a script. The only values accepted are
+	 * the current one (a client that sends the profile back) and the default, which drops a
+	 * provider picture.
+	 */
+	private void changeAvatar(User user, String requested) {
+		if (requested == null || requested.trim().equals(user.getAvatarUrl())) {
+			return;
+		}
+		boolean wantsDefault = requested.isBlank()
+				|| User.DEFAULT_AVATAR_URL.equals(requested.trim());
+		boolean hasUploadedFile = user.getAvatarUrl().startsWith(AvatarService.URL_PREFIX)
+				&& !User.DEFAULT_AVATAR_URL.equals(user.getAvatarUrl());
+		if (!wantsDefault || hasUploadedFile) {
+			throw new BadRequestException("INVALID_AVATAR_URL",
+					"Upload a picture, or remove it, instead of sending a URL.");
+		}
+		user.changeAvatarUrl(null);
 	}
 
 	private String trimToNull(String value) {

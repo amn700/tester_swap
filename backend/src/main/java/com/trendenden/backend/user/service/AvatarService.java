@@ -67,6 +67,11 @@ public class AvatarService {
 		return user;
 	}
 
+	/** The account is being deleted: its picture file goes once that delete is committed. */
+	public void forgetPicture(User user) {
+		deleteAfterCommit(uploadedFileName(user));
+	}
+
 	/** The stored file behind the current avatar, or null for the default or an external URL. */
 	private static String uploadedFileName(User user) {
 		String url = user.getAvatarUrl();

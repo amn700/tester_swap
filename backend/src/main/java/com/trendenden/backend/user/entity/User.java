@@ -118,14 +118,13 @@ public class User {
 	}
 
 	public void updateProfile(String displayName, String firstName, String lastName,
-			String bio, String avatarUrl, String timezone) {
+			String bio, String timezone) {
 		if (displayName != null) {
 			this.displayName = displayName;
 		}
 		this.firstName = firstName;
 		this.lastName = lastName;
 		this.bio = bio;
-		this.avatarUrl = avatarUrl;
 		this.timezone = timezone;
 	}
 

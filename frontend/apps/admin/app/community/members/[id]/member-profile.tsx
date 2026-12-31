@@ -287,7 +287,7 @@ function EditDialog({
   const field = (key: keyof MemberEdit) => ({
     value: edit[key] ?? "",
     onChange: (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
-      setEdit((current) => ({ ...current, [key]: event.target.value || null })),
+      setEdit((current) => ({ ...current, [key]: event.target.value })),
   })
 
   return (
