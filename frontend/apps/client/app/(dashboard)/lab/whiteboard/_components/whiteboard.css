@@ -59,6 +59,31 @@ body > .excalidraw.excalidraw-modal-container {
     0 7px 14px 0 rgb(0 0 0 / 5%);
 }
 
+/* Excalidraw names its own font, Assistant, in these places instead of using
+   --ui-font. Its files have a broken "Ç", which Firefox warns about. */
+body > .excalidraw-tooltip {
+  --ui-font: var(--font-sans);
+}
+
+body
+  .excalidraw
+  :is(
+    .ExcTextField__label,
+    .ExcTextField__input input,
+    .RadioGroup__choice,
+    .ImageExportModal h3,
+    .ImageExportModal__settings__setting__label,
+    .OverwriteConfirm__Description,
+    .excalidraw__embeddable-hint
+  ) {
+  font-family: var(--font-sans);
+}
+
+/* The frame name field sets it inline. */
+.whiteboard-canvas .excalidraw input[style*="Assistant"] {
+  font-family: var(--font-sans) !important;
+}
+
 .whiteboard-canvas {
   --wb-edge: 0.75rem;
   --wb-gap: 0.5rem;
