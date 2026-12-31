@@ -1,0 +1,104 @@
+# Gatus: the internal status page, https://localhost:8446/ (this machine only,
+# monitoring login). Every service, for the team. Visitors get public.yaml.
+# Docs: https://github.com/TwiN/gatus
+#
+# Gatus runs on the Docker skillswapnet and is only reachable through nginx
+# (https://localhost:8446/).
+# The file is read at startup; Gatus also reloads it when it changes on disk.
+#
+# Endpoints below monitor every service in docker-compose.yml.
+
+# Expose Prometheus metrics at /metrics, scraped by infra/prometheus/prometheus.yml.
+metrics: true
+
+storage:
+  # SQLite keeps the uptime history across restarts. The named volume
+  # skillswap_gatus_data is mounted at /data and inherits the image's
+  # gatus:gatus ownership on first start, so no root is needed.
+  type: sqlite
+  path: /data/gatus.db
+  maximum-number-of-results: 100
+  maximum-number-of-events: 50
+
+web:
+  address: 0.0.0.0
+  port: 8080
+  # Large browser cookies (Grafana/Prometheus sessions) can trigger
+  # "431 Request Header Fields Too Large"; give the reader headroom.
+  read-buffer-size: 32768
+
+ui:
+  title: SkillSwap Internal Status
+  description: Live health of the SkillSwap stack.
+  header: SkillSwap Internal Status
+  dashboard-heading: SkillSwap services
+  dashboard-subheading: Real-time health of the SkillSwap stack
+  dark-mode: true
+  default-sort-by: group
+
+endpoints:
+  - name: webserver
+    group: Edge
+    url: "http://webserver/healthz"
+    interval: 30s
+    conditions:
+      - "[STATUS] == 200"
+
+  - name: prometheus
+    group: Monitoring
+    url: "http://prometheus:9090/prometheus/-/healthy"
+    interval: 30s
+    conditions:
+      - "[STATUS] == 200"
+
+  - name: grafana
+    group: Monitoring
+    url: "http://grafana:3000/api/health"
+    interval: 30s
+    conditions:
+      - "[STATUS] == 200"
+      - "[BODY].database == ok"
+
+  - name: vault
+    group: Security
+    url: "http://vault:8200/v1/sys/health"
+    interval: 30s
+    conditions:
+      - "[STATUS] == 200"
+      - "[BODY].sealed == false"
+
+  - name: postgres
+    group: Database
+    url: "tcp://postgres:5432"
+    interval: 30s
+    conditions:
+      - "[CONNECTED] == true"
+
+  - name: backend
+    group: Application
+    url: "http://backend:8080/actuator/health"
+    interval: 30s
+    conditions:
+      - "[STATUS] == 200"
+      - "[BODY].status == UP"
+
+  - name: livekit
+    group: Application
+    url: "http://livekit:7880/"
+    interval: 30s
+    conditions:
+      - "[STATUS] == 200"
+
+  - name: frontend-client
+    group: Application
+    url: "http://frontend-client:3000/"
+    interval: 30s
+    conditions:
+      - "[STATUS] == 200"
+
+  - name: frontend-admin
+    group: Application
+    url: "http://frontend-admin:3001/"
+    interval: 30s
+    conditions:
+      - "[STATUS] == 200"

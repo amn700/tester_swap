@@ -1,0 +1,9 @@
+**/node_modules
+**/.next
+**/.turbo
+**/coverage
+**/build
+**/dist
+.git
+.env*
+!.env.example

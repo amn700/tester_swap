@@ -1,0 +1,425 @@
+.whiteboard-canvas,
+.whiteboard-canvas .excalidraw,
+body > .excalidraw.excalidraw-modal-container {
+  --color-slider-track: var(--muted);
+  --color-primary: var(--primary);
+  --color-primary-hover: color-mix(in srgb, var(--primary) 88%, black);
+  --color-primary-darker: color-mix(in srgb, var(--primary) 88%, black);
+  --color-primary-darkest: color-mix(in srgb, var(--primary) 76%, black);
+  --color-primary-light: color-mix(
+    in srgb,
+    var(--primary) 18%,
+    var(--background)
+  );
+  --color-primary-light-darker: color-mix(
+    in srgb,
+    var(--primary) 30%,
+    var(--background)
+  );
+  --color-surface-primary-container: var(--primary);
+  --color-brand-hover: var(--primary);
+  --color-brand-active: var(--primary);
+  --color-on-primary-container: var(--primary-foreground);
+  --color-selection: var(--ring);
+  --color-surface-high: var(--muted);
+  --color-surface-mid: var(--card);
+  --color-surface-low: var(--background);
+  --color-surface-lowest: var(--popover);
+  --color-on-surface: var(--foreground);
+  --color-border-outline: var(--border);
+  --color-border-outline-variant: var(--border);
+  --default-bg-color: var(--background);
+  --default-border-color: var(--border);
+  --island-bg-color: var(--card);
+  --button-bg: var(--card);
+  --button-border: var(--border);
+  --button-color: var(--foreground);
+  --button-hover-bg: var(--accent);
+  --button-hover-border: var(--border);
+  --button-hover-color: var(--accent-foreground);
+  --button-selected-bg: var(--primary);
+  --button-selected-border: var(--primary);
+  --button-selected-hover-bg: var(--color-primary-hover);
+  --button-active-bg: var(--primary);
+  --button-active-border: var(--primary);
+  --input-bg-color: var(--background);
+  --input-border-color: var(--border);
+  --input-hover-bg-color: var(--muted);
+  --popup-bg-color: var(--popover);
+  --popup-secondary-bg-color: var(--muted);
+  --popup-text-color: var(--popover-foreground);
+  --popup-text-inverted-color: var(--primary-foreground);
+  --focus-highlight-color: var(--ring);
+  --ui-font: var(--font-sans);
+  --radius: var(--client-control-radius);
+  --border-radius-md: calc(var(--client-control-radius) * 0.7);
+  --border-radius-lg: var(--client-control-radius);
+  --shadow-island:
+    0 0 0.931014px 0 rgb(0 0 0 / 17%), 0 0 3.127083px 0 rgb(0 0 0 / 8%),
+    0 7px 14px 0 rgb(0 0 0 / 5%);
+}
+
+.whiteboard-canvas {
+  --wb-edge: 0.75rem;
+  --wb-gap: 0.5rem;
+  --wb-button: 2.25rem;
+  --wb-pad: 0.25rem;
+  --wb-bar: calc(var(--wb-button) + 2 * var(--wb-pad));
+  --wb-icon: 1rem;
+  --wb-title: 9rem;
+  --wb-left-group: calc(
+    2 * var(--wb-bar) + var(--wb-gap) + var(--wb-title) + var(--wb-pad)
+  );
+
+  border-radius: var(--radius);
+  background-color: var(--background);
+  container: whiteboard / size;
+}
+
+@container whiteboard (max-width: 1060px) {
+  .whiteboard-editor,
+  .whiteboard-title-bar {
+    --wb-button: 2rem;
+    --wb-title: 5rem;
+    --wb-bar: calc(var(--wb-button) + 2 * var(--wb-pad));
+    --wb-left-group: calc(
+      2 * var(--wb-bar) + var(--wb-gap) + var(--wb-title) + var(--wb-pad)
+    );
+  }
+}
+
+.whiteboard-editor {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: clip;
+}
+
+.whiteboard-remote-cursor {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 2;
+  display: flex;
+  align-items: flex-start;
+  gap: 2px;
+  pointer-events: none;
+  margin: -2px 0 0 -2px;
+  filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.3));
+  transition:
+    transform 60ms linear,
+    opacity 200ms ease;
+  will-change: transform;
+}
+
+.whiteboard-remote-cursor[hidden] {
+  display: none;
+}
+
+.whiteboard-remote-cursor[data-idle="true"] {
+  opacity: 0.45;
+}
+
+.whiteboard-remote-cursor [data-cursor-label] {
+  margin-top: 14px;
+  max-width: 12rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--cursor-color);
+  padding: 2px 8px;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 16px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.whiteboard-remote-cursor svg {
+  flex-shrink: 0;
+  transform-origin: 2px 2px;
+  transition: transform 100ms ease;
+}
+
+.whiteboard-remote-cursor[data-pressed="true"] svg {
+  transform: scale(0.85);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .whiteboard-remote-cursor,
+  .whiteboard-remote-cursor svg {
+    transition: none;
+  }
+}
+
+.whiteboard-editor[data-background="dotted"] {
+  background-image: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--foreground) 24%, transparent) 1px,
+    transparent 1.5px
+  );
+  background-position: var(--dot-x, 0) var(--dot-y, 0);
+  background-size: var(--dot-spacing, 20px) var(--dot-spacing, 20px);
+}
+
+.whiteboard-canvas .excalidraw {
+  --editor-container-padding: var(--wb-edge);
+  --lg-button-size: var(--wb-button);
+  --lg-icon-size: var(--wb-icon);
+  --default-icon-size: var(--wb-icon);
+
+  min-width: 730px;
+  min-height: 500px;
+}
+
+.whiteboard-canvas .excalidraw .layer-ui__wrapper {
+  max-width: 100cqw;
+  height: 100cqh;
+}
+
+.whiteboard-canvas .excalidraw .UserList__more {
+  display: none;
+}
+
+.whiteboard-canvas .excalidraw .sidebar {
+  right: max(0px, 730px - 100cqw);
+  bottom: max(0px, 500px - 100cqh);
+}
+
+.whiteboard-canvas .excalidraw .App-menu__left {
+  max-height: calc(100cqh - 2 * var(--wb-bar) - 4 * var(--wb-edge)) !important;
+}
+
+.whiteboard-island,
+.whiteboard-canvas .excalidraw .main-menu-trigger,
+.whiteboard-canvas .excalidraw .sidebar-trigger,
+.whiteboard-canvas .excalidraw .App-toolbar,
+.whiteboard-canvas .excalidraw .zoom-actions,
+.whiteboard-canvas .excalidraw .undo-redo-buttons,
+.whiteboard-canvas .excalidraw .help-icon,
+.whiteboard-canvas .excalidraw .disable-zen-mode {
+  box-sizing: border-box;
+  border: 0;
+  border-radius: var(--border-radius-lg);
+  background-color: var(--island-bg-color);
+  box-shadow: var(--shadow-island);
+  color: var(--color-on-surface);
+  font-family: var(--ui-font);
+}
+
+.whiteboard-title-bar {
+  position: absolute;
+  z-index: 4;
+  top: var(--wb-edge);
+  left: calc(var(--wb-edge) + var(--wb-bar) + var(--wb-gap));
+  display: flex;
+  height: var(--wb-bar);
+  align-items: center;
+  gap: var(--wb-pad);
+  padding: var(--wb-pad);
+}
+
+.whiteboard-title-input {
+  width: var(--wb-title);
+  height: var(--wb-button);
+  padding: 0 0.5rem;
+  border-radius: var(--border-radius-md);
+  background-color: transparent;
+  font-size: 0.875rem;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  outline: none;
+}
+
+.whiteboard-title-input:not(:read-only):is(:hover, :focus) {
+  background-color: var(--button-hover-bg);
+}
+
+.whiteboard-canvas .excalidraw .App-menu_top {
+  grid-template-columns:
+    minmax(var(--wb-left-group), 1fr) auto
+    minmax(var(--wb-bar), 1fr);
+  grid-gap: var(--wb-gap);
+}
+
+.whiteboard-canvas .excalidraw .App-menu_top__left {
+  --gap: 2 !important;
+}
+
+.whiteboard-canvas .excalidraw .App-toolbar {
+  height: var(--wb-bar);
+  padding: var(--wb-pad) !important;
+}
+
+.whiteboard-canvas .excalidraw :is(.main-menu-trigger, .sidebar-trigger) {
+  width: var(--wb-bar);
+  height: var(--wb-bar);
+}
+
+.whiteboard-canvas .excalidraw .sidebar-trigger {
+  width: auto;
+  min-width: var(--wb-bar);
+}
+
+.whiteboard-canvas .excalidraw .App-menu_bottom {
+  bottom: var(--wb-edge);
+  align-items: center;
+  padding: 0 var(--wb-edge);
+}
+
+.whiteboard-canvas .excalidraw .App-menu_bottom section {
+  gap: var(--wb-gap);
+}
+
+.whiteboard-canvas .excalidraw :is(.zoom-actions, .undo-redo-buttons) {
+  height: var(--wb-bar);
+  align-items: center;
+  margin: 0;
+  padding: var(--wb-pad);
+}
+
+.whiteboard-canvas
+  .excalidraw
+  :is(.zoom-actions, .undo-redo-buttons)
+  :is(button, .ToolIcon__icon) {
+  width: var(--wb-button);
+  height: var(--wb-button);
+  border: 0 !important;
+  border-radius: var(--border-radius-md) !important;
+  background-color: transparent !important;
+}
+
+.whiteboard-canvas .excalidraw .zoom-actions .reset-zoom-button {
+  width: 3.5rem;
+  font-size: 0.8125rem;
+}
+
+.whiteboard-canvas .excalidraw .help-icon {
+  width: var(--wb-bar);
+  height: var(--wb-bar);
+}
+
+.whiteboard-canvas .excalidraw .disable-zen-mode {
+  right: var(--wb-edge);
+  height: var(--wb-bar);
+  padding: 0 0.875rem;
+}
+
+.whiteboard-canvas .excalidraw .footer-center {
+  justify-content: center;
+  padding: 0 var(--wb-gap);
+}
+
+.whiteboard-background-modes {
+  display: flex;
+  height: var(--wb-bar);
+  align-items: center;
+  gap: 0.125rem;
+  padding: var(--wb-pad);
+}
+
+.whiteboard-island > button {
+  width: var(--wb-button);
+  height: var(--wb-button);
+  padding: 0;
+  border-radius: var(--border-radius-md);
+  color: var(--color-on-surface);
+}
+
+.whiteboard-canvas
+  .excalidraw
+  :is(
+    .main-menu-trigger,
+    .sidebar-trigger,
+    .help-icon,
+    .disable-zen-mode
+  ):hover,
+.whiteboard-canvas
+  .excalidraw
+  :is(.zoom-actions, .undo-redo-buttons)
+  button:not(:disabled):hover
+  .ToolIcon__icon,
+.whiteboard-background-modes > button:hover {
+  background-color: var(--button-hover-bg) !important;
+  color: var(--button-hover-color);
+}
+
+.whiteboard-background-modes > button[aria-pressed="true"] {
+  background-color: var(--button-selected-bg) !important;
+  color: var(--primary-foreground);
+}
+
+.whiteboard-title-bar > .whiteboard-clear-button:is(:hover, :focus-visible) {
+  background-color: color-mix(in srgb, var(--destructive) 16%, transparent);
+  color: var(--destructive);
+}
+
+.whiteboard-canvas
+  :is(
+    .whiteboard-title-input,
+    .whiteboard-swatch,
+    .whiteboard-island > button,
+    .main-menu-trigger,
+    .sidebar-trigger,
+    .help-icon
+  ):focus-visible {
+  outline: 2px solid var(--focus-highlight-color);
+  outline-offset: 1px;
+}
+
+.whiteboard-canvas[data-zen-mode] .excalidraw .App-menu_top__left {
+  visibility: hidden;
+}
+
+.whiteboard-palette-panel {
+  position: absolute;
+  z-index: 40;
+  display: grid;
+  gap: 0.5rem;
+  overflow: auto;
+  padding: 0.75rem;
+}
+
+.whiteboard-swatch {
+  width: 1.75rem;
+  height: 1.75rem;
+  flex-shrink: 0;
+  padding: 2px;
+  border: 1px solid transparent;
+  border-radius: var(--border-radius-md);
+}
+
+.whiteboard-swatch:hover {
+  border-color: var(--color-on-surface);
+}
+
+.whiteboard-swatch[aria-pressed="true"] {
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 1px var(--color-primary);
+}
+
+.whiteboard-swatch > span {
+  display: block;
+  height: 100%;
+  border: 1px solid rgb(128 128 128 / 40%);
+  border-radius: calc(var(--border-radius-md) - 3px);
+  filter: invert(93%) hue-rotate(180deg);
+}
+
+@container whiteboard (max-width: 1060px) {
+  .whiteboard-canvas .excalidraw .sidebar-trigger__label {
+    display: none;
+  }
+}
+
+@container whiteboard (max-width: 740px) {
+  .whiteboard-editor,
+  .whiteboard-title-bar {
+    --wb-button: 1.875rem;
+    --wb-title: 4rem;
+  }
+
+  .whiteboard-canvas .excalidraw .App-toolbar .Stack_horizontal {
+    gap: 2px;
+  }
+}

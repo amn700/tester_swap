@@ -1,0 +1,518 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: database
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD_FILE: /run/secrets/vault/password
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - postgres_secrets:/run/secrets/vault:ro
+    depends_on:
+      vault-secrets: { condition: service_completed_successfully }
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    networks: [skillswapnet]
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+
+  # No env_file on purpose: the secrets come from Vault, and an environment
+  # variable would win over it. Only fixed, non-secret settings belong here.
+  backend:
+    container_name: backend
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    environment:
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:+${SPRING_PROFILES_ACTIVE},}vault
+      POSTGRES_HOST: postgres
+      APP_CORS_ALLOWED_ORIGINS: https://localhost:1443
+      APP_OAUTH2_REDIRECT_URI: https://localhost:1443/auth/callback
+      APP_AVATAR_DIR: /data/avatars
+      LIVEKIT_URL: ${LIVEKIT_URL:-/livekit}
+      LIVEKIT_API_URL: http://livekit:7880/
+      MANAGEMENT_METRICS_DISTRIBUTION_SLO_HTTP_SERVER_REQUESTS: 25ms,50ms,100ms,250ms,500ms,1s,2500ms,5s
+    volumes:
+      - avatars_data:/data/avatars
+      - backend_approle:/vault/approle:ro
+    depends_on:
+      postgres: { condition: service_healthy }
+      vault: { condition: service_healthy, restart: true }
+      vault-approle: { condition: service_completed_successfully }
+    networks: [skillswapnet]
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
+    restart: unless-stopped
+
+  # --- Frontends: two Next.js standalone apps from one monorepo Dockerfile -
+  # No host ports: nginx is the only entrypoint (frontend-client:3000,
+  # frontend-admin:3001). The Dockerfile takes APP=client|admin.
+  frontend-client:
+    container_name: frontend-client
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        APP: client
+    environment:
+      API_BASE_URL: http://backend:8080/api
+      CONTACT_EMAIL: ${CONTACT_EMAIL:-}
+    networks: [skillswapnet]
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3000/').then(r=>process.exit(r.status<500?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    restart: unless-stopped
+
+  frontend-admin:
+    container_name: frontend-admin
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        APP: admin
+    environment:
+      PORT: "3001"
+      API_BASE_URL: http://backend:8080/api
+    networks: [skillswapnet]
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3001/').then(r=>process.exit(r.status<500?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    restart: unless-stopped
+
+  webserver:
+    container_name: webserver
+    build:
+      context: .
+      dockerfile: infra/webserver/Dockerfile
+    ports:
+      - "1080:80"
+      - "1443:443"
+      - "8443:8443"
+      - "8444:8444"
+      - "127.0.0.1:8445:8445"
+      - "127.0.0.1:8446:8446"
+    volumes:
+      - ./infra/webserver/auth:/etc/nginx/monitoring:ro
+      - ./infra/webserver/ssl:/etc/nginx/ssl
+    networks:
+      skillswapnet:
+        ipv4_address: 172.30.42.10
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "wget",
+          "-qO-",
+          "-U",
+          "NginxHealthCheck",
+          "http://127.0.0.1/healthz",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+    restart: unless-stopped
+
+  # Video and voice calls in /lab. Signalling goes through nginx (/livekit);
+  # the media itself is WebRTC, so its two ports have to be published.
+  livekit:
+    image: livekit/livekit-server:v1.14.1
+    container_name: livekit
+    command:
+      [
+        "--config",
+        "/etc/livekit.yaml",
+        "--key-file",
+        "/run/secrets/vault/keys.yaml",
+      ]
+    environment:
+      NODE_IP: ${LIVEKIT_NODE_IP:-127.0.0.1}
+    ports:
+      - "7881:7881"
+      - "7882:7882/udp"
+    volumes:
+      - ./infra/livekit/livekit.yaml:/etc/livekit.yaml:ro
+      - livekit_secrets:/run/secrets/vault:ro
+    depends_on:
+      vault: { condition: service_healthy, restart: true }
+      vault-secrets: { condition: service_completed_successfully }
+    networks: [skillswapnet]
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:7880/"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    restart: unless-stopped
+
+  prometheus:
+    container_name: prometheus
+    build:
+      context: .
+      dockerfile: infra/prometheus/Dockerfile
+    volumes:
+      - prometheus_data:/prometheus
+    networks: [skillswapnet]
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "wget",
+          "-q",
+          "-O",
+          "/dev/null",
+          "http://127.0.0.1:9090/prometheus/-/healthy",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    restart: unless-stopped
+
+  # Daily dump of the database and the avatars into ./backups, on the host, so
+  # they survive the loss of the Docker volumes. See infra/backup/README.md.
+  backup:
+    image: postgres:17-alpine
+    container_name: backup
+    entrypoint: ["/bin/sh", "/scripts/backup.sh"]
+    environment:
+      PGHOST: postgres
+      PGDATABASE: ${POSTGRES_DB}
+      PGUSER: ${POSTGRES_USER}
+      PGPASSFILE: /run/secrets/vault/pgpass
+      BACKUP_INTERVAL_HOURS: ${BACKUP_INTERVAL_HOURS:-24}
+    volumes:
+      - ./infra/backup:/scripts:ro
+      - ./backups:/backups
+      - avatars_data:/avatars
+      - backup_secrets:/run/secrets/vault:ro
+    depends_on:
+      vault-secrets: { condition: service_completed_successfully }
+      postgres: { condition: service_healthy }
+      backend: { condition: service_healthy }
+    networks: [skillswapnet]
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "find /backups -maxdepth 1 -name 'skillswap-*' -mmin -$$((BACKUP_INTERVAL_HOURS * 60 + 60)) | grep -q .",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    restart: unless-stopped
+
+  # Exporters: turn PostgreSQL's and nginx's statistics into Prometheus metrics.
+  postgres-exporter:
+    image: prometheuscommunity/postgres-exporter:v0.21.1
+    container_name: postgres-exporter
+    environment:
+      DATA_SOURCE_URI: postgres:5432/${POSTGRES_DB}?sslmode=disable
+      DATA_SOURCE_USER: ${POSTGRES_USER}
+      DATA_SOURCE_PASS_FILE: /run/secrets/vault/password
+    volumes:
+      - exporter_secrets:/run/secrets/vault:ro
+    depends_on:
+      vault: { condition: service_healthy, restart: true }
+      vault-secrets: { condition: service_completed_successfully }
+      postgres: { condition: service_healthy }
+    networks: [skillswapnet]
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9187/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    restart: unless-stopped
+
+  # No healthcheck: the image has no shell. The MetricsMissing alert covers it.
+  nginx-exporter:
+    image: nginx/nginx-prometheus-exporter:1.5.5
+    container_name: nginx-exporter
+    command: ["--nginx.scrape-uri=http://webserver:8081/stub_status"]
+    networks: [skillswapnet]
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    restart: unless-stopped
+
+  grafana:
+    container_name: grafana
+    build:
+      context: .
+      dockerfile: infra/grafana/Dockerfile
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD__FILE: /run/secrets/vault/admin-password
+      GF_SECURITY_ADMIN_USER: admin
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - grafana_secrets:/run/secrets/vault:ro
+    depends_on:
+      vault: { condition: service_healthy, restart: true }
+      vault-secrets: { condition: service_completed_successfully }
+    networks: [skillswapnet]
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "wget",
+          "-q",
+          "-O",
+          "/dev/null",
+          "http://127.0.0.1:3000/api/health",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 90s
+    restart: unless-stopped
+
+  # Public status page (https://localhost:8443): what visitors and API users need
+  # to know, checked through nginx like a visitor would. No access to Vault.
+  status:
+    container_name: status
+    build:
+      context: .
+      dockerfile: infra/gatus/Dockerfile
+    environment:
+      GATUS_CONFIG_PATH: /config/public.yaml
+    volumes:
+      - status_data:/data
+    networks: [skillswapnet]
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    depends_on:
+      webserver: { condition: service_healthy }
+      backend: { condition: service_healthy }
+      frontend-client: { condition: service_healthy }
+      livekit: { condition: service_healthy }
+    healthcheck:
+      test:
+        ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    restart: unless-stopped
+
+  # Internal status page (https://localhost:8446): every service and the backups.
+  gatus:
+    container_name: gatus
+    build:
+      context: .
+      dockerfile: infra/gatus/Dockerfile
+    volumes:
+      - gatus_data:/data
+    networks: [skillswapnet]
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    depends_on:
+      postgres: { condition: service_healthy }
+      backend: { condition: service_healthy }
+      webserver: { condition: service_healthy }
+      vault: { condition: service_healthy, restart: true }
+      prometheus: { condition: service_healthy }
+      grafana: { condition: service_healthy }
+      livekit: { condition: service_healthy }
+    healthcheck:
+      test:
+        ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    restart: unless-stopped
+
+  # Stores the secrets from .env and hands each service its own.
+  vault:
+    container_name: vault
+    build:
+      context: .
+      dockerfile: infra/vault/Dockerfile
+    environment:
+      VAULT_ADDR: http://127.0.0.1:8200
+    labels:
+      skillswap.env-changed: "${ENV_CHANGED:-}"
+    configs:
+      - source: vault_seed
+        target: /vault/bootstrap/seed.env
+        uid: "100"
+        gid: "101"
+        mode: 0400
+    volumes:
+      - vault_data:/vault/data
+      - vault_secrets:/vault/secrets
+    networks: [skillswapnet]
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD-SHELL", "vault status && test -s /vault/secrets/approle.env"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    restart: unless-stopped
+
+  # Copies approle.env, and only that, to a volume the backend user (1001) can
+  # read. The backend never sees the root token or the unseal key. Runs once.
+  vault-approle:
+    image: alpine:3.20
+    container_name: vault-approle
+    network_mode: none
+    restart: "no"
+    depends_on:
+      vault: { condition: service_healthy }
+    volumes:
+      - vault_secrets:/in:ro
+      - backend_approle:/out
+    command:
+      [
+        "install",
+        "-o",
+        "1001",
+        "-g",
+        "1001",
+        "-m",
+        "400",
+        "/in/approle.env",
+        "/out/approle.env",
+      ]
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER]
+
+  # The other services can't read Vault, only files: this logs in as each of them
+  # and writes its secrets to its own volume (infra/vault/service-secrets.sh).
+  # Runs once.
+  vault-secrets:
+    container_name: vault-secrets
+    build:
+      context: .
+      dockerfile: infra/vault/Dockerfile
+    entrypoint: ["/usr/local/bin/service-secrets.sh"]
+    user: "0:0"
+    restart: "no"
+    depends_on:
+      vault: { condition: service_healthy }
+    volumes:
+      - vault_secrets:/vault/secrets:ro
+      - postgres_secrets:/out/postgres
+      - exporter_secrets:/out/postgres-exporter
+      - backup_secrets:/out/backup
+      - grafana_secrets:/out/grafana
+      - livekit_secrets:/out/livekit
+    networks: [skillswapnet]
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER]
+
+# What Vault stores, taken from .env. A file and not environment variables: those stay
+# readable in the container (docker inspect, docker exec) for as long as it exists.
+# bootstrap.sh deletes the file once its content is in Vault.
+# Compose ignores changes in here, so the env-changed label (set by the Makefile)
+# is what recreates Vault after an edit to .env.
+configs:
+  vault_seed:
+    content: |
+      POSTGRES_DB=${POSTGRES_DB:-}
+      POSTGRES_USER=${POSTGRES_USER:-}
+      POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-}
+      APP_JWT_SECRET=${APP_JWT_SECRET:-}
+      APP_JWT_ISSUER=${APP_JWT_ISSUER:-}
+      APP_JWT_ACCESS_TTL=${APP_JWT_ACCESS_TTL:-}
+      APP_JWT_REFRESH_TTL=${APP_JWT_REFRESH_TTL:-}
+      APP_JWT_2FA_TTL=${APP_JWT_2FA_TTL:-}
+      APP_ENCRYPTION_KEY=${APP_ENCRYPTION_KEY:-}
+      APP_TOTP_ISSUER=${APP_TOTP_ISSUER:-}
+      GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET=${GOOGLE_CLIENT_SECRET:-}
+      GITHUB_CLIENT_ID=${GITHUB_CLIENT_ID:-}
+      GITHUB_CLIENT_SECRET=${GITHUB_CLIENT_SECRET:-}
+      ADMIN_EMAIL=${ADMIN_EMAIL:-}
+      ADMIN_PASSWORD=${ADMIN_PASSWORD:-}
+      ADMIN_USERNAME=${ADMIN_USERNAME:-}
+      LIVEKIT_API_KEY=${LIVEKIT_API_KEY:-}
+      LIVEKIT_API_SECRET=${LIVEKIT_API_SECRET:-}
+      GRAFANA_ADMIN_PASSWORD=${GRAFANA_ADMIN_PASSWORD:-}
+      APP_OAUTH2_REDIRECT_URI=${APP_OAUTH2_REDIRECT_URI:-}
+
+volumes:
+  postgres_data:
+  avatars_data:
+  prometheus_data:
+  grafana_data:
+  gatus_data:
+  status_data:
+  vault_data:
+  vault_secrets:
+  backend_approle:
+  postgres_secrets:
+  exporter_secrets:
+  backup_secrets:
+  grafana_secrets:
+  livekit_secrets:
+
+networks:
+  skillswapnet:
+    driver: bridge
+    # Fixed subnet so the webserver can have a fixed address (see webserver).
+    # Changing it needs the network recreated: make down && make.
+    ipam:
+      config:
+        - subnet: 172.30.42.0/24

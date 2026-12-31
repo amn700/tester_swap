@@ -1,0 +1,12 @@
+apiVersion: 1
+
+datasources:
+  - name: Prometheus
+    # Fixed, because the dashboards refer to it.
+    uid: prometheus
+    type: prometheus
+    access: proxy
+    # /prometheus: Prometheus is served under that prefix (see its Dockerfile).
+    url: http://prometheus:9090/prometheus
+    isDefault: true
+    editable: false

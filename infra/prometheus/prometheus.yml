@@ -1,0 +1,45 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+# Alert rules. Visible in Prometheus (/prometheus/alerts), in Grafana (Alerting)
+# and on the overview dashboard.
+rule_files:
+  - /etc/prometheus/alerts.yml
+
+scrape_configs:
+  # Prometheus itself. external-url is /prometheus, so every route including
+  # /metrics lives under that prefix.
+  - job_name: 'prometheus'
+    metrics_path: '/prometheus/metrics'
+    static_configs:
+      - targets: ['localhost:9090']
+
+  # Gatus: the result of every check on the internal status page, backups included.
+  - job_name: 'gatus'
+    static_configs:
+      - targets: ['gatus:8080']
+
+  # The public status page: the same features, seen from outside nginx.
+  - job_name: 'status'
+    static_configs:
+      - targets: ['status:8080']
+
+  # Spring Boot (Micrometer): requests, JVM, database pool.
+  - job_name: 'backend'
+    metrics_path: '/actuator/prometheus'
+    static_configs:
+      - targets: ['backend:8080']
+
+  # Calls: open rooms, people in them, packets.
+  - job_name: 'livekit'
+    static_configs:
+      - targets: ['livekit:6789']
+
+  # Exporters: they translate PostgreSQL's and nginx's own statistics.
+  - job_name: 'postgres'
+    static_configs:
+      - targets: ['postgres-exporter:9187']
+  - job_name: 'nginx'
+    static_configs:
+      - targets: ['nginx-exporter:9113']

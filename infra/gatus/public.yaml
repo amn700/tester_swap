@@ -1,0 +1,108 @@
+# Gatus: the public status page, https://localhost:8443/.
+#
+# For the people who use SkillSwap: what works right now, in their words.
+# The checks go through nginx over HTTPS, the way a browser does, so
+# they also notice a broken route, certificate or firewall rule. The services
+# behind it (database, Vault, backups...) are on the internal page: config.yaml.
+#
+# This page needs no login, so nothing here may describe the infrastructure:
+#   - every endpoint includes *public, which hides hosts, conditions and errors;
+#   - names are features, not containers.
+
+# Scraped by Prometheus on the Docker network. nginx blocks /metrics outside.
+metrics: true
+
+storage:
+  type: sqlite
+  path: /data/gatus.db
+  maximum-number-of-results: 100
+  maximum-number-of-events: 50
+
+web:
+  address: 0.0.0.0
+  port: 8080
+  # Cookies of the other apps on this host are sent here too.
+  read-buffer-size: 32768
+
+ui:
+  title: SkillSwap Status
+  description: Is SkillSwap working? Live status of the website.
+  header: SkillSwap Status
+  dashboard-heading: Is SkillSwap working?
+  dashboard-subheading: The website, checked every minute
+  dark-mode: true
+  # By name: sorting by group starts with every group folded.
+  default-sort-by: name
+  link: https://localhost:1443/
+  buttons:
+    - name: Open SkillSwap
+      link: https://localhost:1443/
+
+# Shared by every endpoint below.
+x-public: &public
+  interval: 60s
+  client:
+    # The certificate is self-signed.
+    insecure: true
+    timeout: 10s
+  headers:
+    Host: localhost
+  ui:
+    hide-url: true
+    hide-hostname: true
+    hide-port: true
+    hide-conditions: true
+    hide-errors: true
+
+endpoints:
+  # --- What members use ------------------------------------------------------
+  - name: Website
+    group: SkillSwap
+    <<: *public
+    url: "https://webserver/"
+    conditions:
+      - "[STATUS] == 200"
+      - "[RESPONSE_TIME] < 5000"
+
+  # Looks a username up, so it needs the account service and its database.
+  # 204: the name is free. 409: someone took it. Both are real answers.
+  - name: Accounts
+    group: SkillSwap
+    <<: *public
+    url: "https://webserver/api/users/availability?username=status-page-check"
+    conditions:
+      - "[STATUS] == any(204, 409)"
+      - "[RESPONSE_TIME] < 5000"
+
+  - name: Lesson search
+    group: SkillSwap
+    <<: *public
+    url: "https://webserver/api/lessons?size=1"
+    conditions:
+      - "[STATUS] == 200"
+      - "has([BODY].content) == true"
+      - "[RESPONSE_TIME] < 5000"
+
+  # Opens a real WebSocket, like the chat does. Not a wss:// url: the backend
+  # refuses the handshake Gatus sends for those.
+  - name: Chat and notifications
+    group: SkillSwap
+    <<: *public
+    url: "https://webserver/ws"
+    headers:
+      Host: localhost
+      Connection: Upgrade
+      Upgrade: websocket
+      Sec-WebSocket-Version: "13"
+      Sec-WebSocket-Key: c2tpbGxzd2FwLXN0YXR1cw==
+    conditions:
+      - "[STATUS] == 101"
+
+  # 401 is LiveKit itself refusing a visitor without a call token.
+  - name: Video calls
+    group: SkillSwap
+    <<: *public
+    url: "https://webserver/livekit/rtc/validate"
+    conditions:
+      - "[STATUS] == 401"
+

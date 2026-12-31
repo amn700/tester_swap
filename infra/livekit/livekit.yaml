@@ -1,0 +1,24 @@
+# LiveKit: carries the video/voice calls in /lab. The API keys come from
+# Vault (--key-file in docker-compose.yml), never from this file.
+
+# Signalling (WebSocket). Internal only: nginx proxies wss://localhost:1443/livekit here.
+port: 7880
+
+# Audio and video can't go through nginx, so both ports are published by Compose.
+rtc:
+  # All UDP media on one port instead of the default 50000-60000 range.
+  udp_port: 7882
+  # Fallback for networks that block UDP.
+  tcp_port: 7881
+  # Browsers are offered two addresses: NODE_IP (LIVEKIT_NODE_IP in .env) and the
+  # container's own. Firefox ignores 127.0.0.1, so it needs the second one, which
+  # a Linux host reaches directly whatever network it is on.
+  use_external_ip: false
+  advertise_internal_ip: true
+
+# Metrics for Prometheus. Internal only.
+prometheus:
+  port: 6789
+
+logging:
+  level: info
