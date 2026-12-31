@@ -85,13 +85,13 @@ const sections: LegalSection[] = [
       <>
         <p>
           Select <strong>Report</strong> in the session room, on the session’s
-          page or on the member’s profile, and say what happened: a problem in a
+          page or in your history, and say what happened: a problem in a
           session, a picture or messages. Only the team reads it, and the other
           person isn’t told.
         </p>
         <p>
           A report belongs to a session, so you can only report members you have
-          booked with, once per session.
+          booked with, once per session. The button goes away once you have.
         </p>
         <p>
           For anything else, <ContactTeam />. If someone is in danger, call your

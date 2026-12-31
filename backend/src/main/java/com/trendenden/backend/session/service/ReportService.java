@@ -16,6 +16,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.List;
 import java.util.UUID;
 
 /** Manages reports between booking participants. */
@@ -50,6 +51,12 @@ public class ReportService {
 			throw e;
 		}
 		return ReportResponse.from(report);
+	}
+
+	/** The bookings this person already reported, so the app can hide the button. */
+	@Transactional(readOnly = true)
+	public List<UUID> reportedBy(UUID reporterId) {
+		return reports.findBookingIdsByReporter(reporterId);
 	}
 
 	/** All reports, newest first. */

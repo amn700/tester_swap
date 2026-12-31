@@ -27,6 +27,7 @@ import {
 } from "../../../../_shared/components/booking-actions"
 import { BookingStatusBadge } from "../../../../_shared/components/booking-status-badge"
 import { useNotificationEvent } from "../../../../_shared/components/notifications-provider"
+import { ReportDialog } from "../../../../_shared/components/report-dialog"
 import { ReviewDialog } from "../../../../_shared/components/review-dialog"
 import { useCompleteBooking } from "../../../../_shared/components/use-complete-booking"
 import { formatDateTimeRange } from "../../../_components/home-data"
@@ -295,6 +296,11 @@ export function SessionHistory() {
                         Reviewed
                       </span>
                     )}
+                    <ReportDialog
+                      isSmall
+                      bookingId={booking.id}
+                      name={partner.name}
+                    />
                   </div>
                 </li>
               )

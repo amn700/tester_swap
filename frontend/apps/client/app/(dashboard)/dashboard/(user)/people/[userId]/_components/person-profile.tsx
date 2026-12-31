@@ -26,7 +26,6 @@ import { getPublicUser, type PublicUser } from "@/lib/user-api"
 
 import { FriendButton } from "../../../../../_shared/components/friend-button"
 import { useFriends } from "../../../../../_shared/components/friends-provider"
-import { ReportDialog } from "../../../../../_shared/components/report-dialog"
 import { ProfileCard } from "../../../_components/profile-card"
 
 const SHOWN_REVIEWS = 5
@@ -157,7 +156,6 @@ export function PersonProfile({ userId }: { userId: string }) {
               />
             )}
             <FriendButton userId={user.id} name={name} manage />
-            <ReportDialog key={user.id} userId={user.id} name={name} />
           </div>
         )}
       </ProfileCard>

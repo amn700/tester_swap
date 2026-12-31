@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.List;
 import java.util.UUID;
 
 /** Report endpoints. */
@@ -36,6 +37,12 @@ public class ReportController {
 	public ReportResponse write(@AuthenticationPrincipal AuthenticatedUser me, @PathVariable UUID bookingId,
 			@RequestBody ReportRequest body) {
 		return reports.write(me.id(), bookingId, body);
+	}
+
+	@GetMapping("/api/me/reported-bookings")
+	@Operation(summary = "Ids of the bookings I already reported")
+	public List<UUID> mine(@AuthenticationPrincipal AuthenticatedUser me) {
+		return reports.reportedBy(me.id());
 	}
 
 	@GetMapping("/api/admin/reports")
