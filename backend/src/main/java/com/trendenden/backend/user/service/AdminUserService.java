@@ -57,12 +57,17 @@ public class AdminUserService {
 			Pageable pageable) {
 		String pattern = (query == null || query.isBlank())
 				? null
-				: "%" + query.trim().toLowerCase(Locale.ROOT) + "%";
+				: "%" + escapeLike(query.trim().toLowerCase(Locale.ROOT)) + "%";
 		Boolean suspended = status == null
 				? null
 				: status == AdminUserRow.AccountStatus.SUSPENDED;
 		return userRepository.search(pattern, role, suspended, pageable)
 				.map(AdminUserRow::from);
+	}
+
+	/** % and _ typed by the admin are plain characters, not LIKE wildcards ('!' escapes them). */
+	private static String escapeLike(String text) {
+		return text.replace("!", "!!").replace("%", "!%").replace("_", "!_");
 	}
 
 	@Transactional(readOnly = true)

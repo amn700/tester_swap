@@ -63,6 +63,31 @@ async function getApiError(response: Response): Promise<ApiError> {
   )
 }
 
+// Chrome logs every 4xx as a console error, so the API answers a refusal as a
+// 200 with the error under "refused" (X-Refusal-As-Ok). This gives the answer
+// its real status back, and the rest of this file handles it as before.
+async function withRealStatus(response: Response): Promise<Response> {
+  if (
+    !response.ok ||
+    !response.headers.get("content-type")?.includes("json")
+  ) {
+    return response
+  }
+
+  const payload: unknown = await response
+    .clone()
+    .json()
+    .catch(() => null)
+  if (!isRecord(payload) || !isRecord(payload.refused)) {
+    return response
+  }
+
+  const { refused } = payload
+  return Response.json(refused, {
+    status: typeof refused.status === "number" ? refused.status : 400,
+  })
+}
+
 async function sendRequest(
   path: string,
   {
@@ -74,6 +99,7 @@ async function sendRequest(
 ): Promise<Response> {
   const headers = new Headers(requestHeaders)
   headers.set("Accept", "application/json")
+  headers.set("X-Refusal-As-Ok", "true")
 
   if (json !== undefined) {
     headers.set("Content-Type", "application/json")
@@ -82,12 +108,13 @@ async function sendRequest(
     headers.set("Authorization", `Bearer ${accessToken}`)
   }
 
-  return fetch(`${API_BASE_URL}${path.startsWith("/") ? path : `/${path}`}`, {
+  const response = await fetch(`${API_BASE_URL}${path.startsWith("/") ? path : `/${path}`}`, {
     ...options,
     headers,
     body: json === undefined ? undefined : JSON.stringify(json),
     cache: "no-store",
   })
+  return withRealStatus(response)
 }
 
 async function sendWithRefresh(

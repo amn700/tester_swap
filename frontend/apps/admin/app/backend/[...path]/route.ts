@@ -3,7 +3,12 @@ import { NextRequest } from "next/server"
 import { BACKEND_API_URL } from "@/lib/api-config"
 import { isAllowedBackendPath } from "@/lib/backend-path"
 
-const FORWARDED_HEADERS = ["accept", "authorization", "content-type"]
+const FORWARDED_HEADERS = [
+  "accept",
+  "authorization",
+  "content-type",
+  "x-refusal-as-ok",
+]
 
 async function forward(request: NextRequest, { params }: { params: Promise<{ path: string[] }> }) {
   const { path } = await params

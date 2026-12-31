@@ -33,9 +33,9 @@ public interface UserRepository extends JpaRepository<User, UUID> {
 	@Query("""
 			select u from User u
 			where (:query is null
-			       or lower(u.username) like :query
-			       or lower(u.displayName) like :query
-			       or lower(u.email) like :query)
+			       or lower(u.username) like :query escape '!'
+			       or lower(u.displayName) like :query escape '!'
+			       or lower(u.email) like :query escape '!')
 			  and (:role is null or u.role = :role)
 			  and (:suspended is null
 			       or (:suspended = true and u.suspendedAt is not null)
