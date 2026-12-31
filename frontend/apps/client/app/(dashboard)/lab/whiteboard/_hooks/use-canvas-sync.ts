@@ -14,7 +14,7 @@ import { useRealtime } from "@/app/(dashboard)/_shared/components/realtime-provi
 import { useLabCanvas } from "../../_components/lab-booking-context"
 import {
   elementVersionKey,
-  isShareableElement,
+  isSafeElement,
   serializeCanvasChanges,
   sortCanvasElements,
 } from "../_lib/whiteboard-sync"
@@ -184,22 +184,29 @@ export function useCanvasSync({
     appState: AppState
   ) => {
     const changed: ExcalidrawElement[] = [];
-    let hasUnsharedElement = false;
+    let hasImage = false;
+    let hasUnsafeElement = false;
 
     for (const element of elements) {
       const version = elementVersionKey(element);
 
       if (sentVersions.get(element.id) === version) continue;
       sentVersions.set(element.id, version)
-      if (isShareableElement(element)) {
+      if (isSafeElement(element)) {
         changed.push(element)
         pendingElementsRef.current.set(element.id, element)
       } else if (!element.isDeleted) {
-        hasUnsharedElement = true
+        if (element.type === "image") hasImage = true
+        else hasUnsafeElement = true
       }
     }
     rememberCanvasElements(changed)
-    if (hasUnsharedElement) {
+    if (hasUnsafeElement) {
+      setCanvasError(
+        "Something on this board can't be shared or saved. Only you can see it."
+      )
+    }
+    if (hasImage) {
       setCanvasError(
         "Images can't be shared or saved. Only you can see them on this board."
       )

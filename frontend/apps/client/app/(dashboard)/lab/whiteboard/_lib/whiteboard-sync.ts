@@ -10,6 +10,8 @@ export const MAX_TITLE_LENGTH = 80
 
 export const CANVAS_SYNC_REQUEST = "canvas-sync-request"
 
+// No "iframe": Excalidraw runs the HTML inside it, so a pasted one could show a
+// fake sign-in form on the other person's screen.
 const ELEMENT_TYPES = [
   "arrow",
   "diamond",
@@ -17,22 +19,138 @@ const ELEMENT_TYPES = [
   "embeddable",
   "frame",
   "freedraw",
-  "iframe",
   "line",
   "rectangle",
   "text",
 ] as const
 const SHAREABLE_TYPES = new Set<string>(ELEMENT_TYPES)
 
-const elementSchema = z.looseObject({
-  id: z.string(),
-  type: z.enum(ELEMENT_TYPES),
+// Excalidraw trusts what it is given: a missing point stops the board from
+// loading, and a giant shape freezes the tab. The board is saved, so either one
+// would come back on every reload.
+const MAX_POSITION = 10_000_000
+const MAX_SIZE = 100_000
+const MAX_LINE_POINTS = 2_000
+const MAX_LINE_LENGTH = 1_000_000
+
+const position = z.number().min(-MAX_POSITION).max(MAX_POSITION)
+const size = z.number().min(-MAX_SIZE).max(MAX_SIZE)
+
+function isPoint(value: unknown): value is [number, number] {
+  return (
+    Array.isArray(value) &&
+    value.length >= 2 &&
+    Math.abs(value[0]) <= MAX_SIZE &&
+    Math.abs(value[1]) <= MAX_SIZE &&
+    typeof value[0] === "number" &&
+    typeof value[1] === "number"
+  )
+}
+
+const pointsSchema = z.custom<[number, number][]>(
+  (value) => Array.isArray(value) && value.every(isPoint)
+)
+const linePointsSchema = pointsSchema.refine((points) => {
+  if (points.length > MAX_LINE_POINTS) return false
+  let length = 0
+  for (let i = 1; i < points.length; i += 1) {
+    length += Math.hypot(
+      points[i]![0] - points[i - 1]![0],
+      points[i]![1] - points[i - 1]![1]
+    )
+  }
+  return length <= MAX_LINE_LENGTH
+})
+
+const baseElementSchema = z.looseObject({
+  id: z.string().min(1),
   version: z.number(),
   versionNonce: z.number(),
+  index: z
+    .string()
+    .regex(/^[0-9A-Za-z]+$/)
+    .nullish(),
   isDeleted: z.boolean(),
-  x: z.number(),
-  y: z.number(),
+  x: position,
+  y: position,
+  width: size,
+  height: size,
+  angle: z.number(),
+  strokeColor: z.string(),
+  backgroundColor: z.string(),
+  fillStyle: z.enum(["hachure", "cross-hatch", "solid", "zigzag"]),
+  strokeStyle: z.enum(["solid", "dashed", "dotted"]),
+  strokeWidth: z.number().min(0.5).max(100),
+  roughness: z.number().min(0).max(10),
+  opacity: z.number(),
+  seed: z.number(),
+  groupIds: z.array(z.string()),
+  frameId: z.string().nullish(),
+  roundness: z.looseObject({ type: z.number() }).nullish(),
+  boundElements: z
+    .array(z.looseObject({ id: z.string(), type: z.string() }))
+    .nullish(),
+  link: z.string().nullish(),
 })
+
+const bindingSchema = z
+  .looseObject({
+    elementId: z.string(),
+    focus: z.number().nullish(),
+    gap: z.number().nullish(),
+    fixedPoint: z.tuple([z.number(), z.number()]).nullish(),
+  })
+  .nullish()
+
+const lineFields = {
+  points: linePointsSchema,
+  startBinding: bindingSchema,
+  endBinding: bindingSchema,
+  startArrowhead: z.string().nullish(),
+  endArrowhead: z.string().nullish(),
+}
+
+const elementSchema = z.discriminatedUnion("type", [
+  baseElementSchema.extend({
+    type: z.enum(["diamond", "ellipse", "embeddable", "rectangle"]),
+  }),
+  baseElementSchema.extend({
+    type: z.literal("frame"),
+    name: z.string().nullish(),
+  }),
+  baseElementSchema.extend({
+    type: z.literal("freedraw"),
+    points: pointsSchema,
+    pressures: z.array(z.number()),
+  }),
+  baseElementSchema.extend({ type: z.literal("line"), ...lineFields }),
+  baseElementSchema.extend({
+    type: z.literal("arrow"),
+    ...lineFields,
+    fixedSegments: z
+      .array(
+        z.looseObject({
+          index: z.number(),
+          start: z.custom(isPoint),
+          end: z.custom(isPoint),
+        })
+      )
+      .nullish(),
+  }),
+  baseElementSchema
+    .extend({
+      type: z.literal("text"),
+      text: z.string(),
+      originalText: z.string(),
+      fontSize: z.number().positive().max(10_000),
+      fontFamily: z.number(),
+      lineHeight: z.number().positive().max(100),
+      textAlign: z.string(),
+      verticalAlign: z.string(),
+      containerId: z.string().nullish(),
+    })
+    .refine((element) => element.containerId !== element.id),
+])
 
 const pointerSchema = z.object({
   x: z.number(),
@@ -95,10 +213,13 @@ export function parseCanvasMessage(value: unknown): CanvasMessage | null {
 export function parseCanvasElements(
   values: readonly unknown[]
 ): ExcalidrawElement[] {
-  return values.filter(
-    (value): value is ExcalidrawElement =>
-      elementSchema.safeParse(value).success
+  return values.filter((value): value is ExcalidrawElement =>
+    isSafeElement(value)
   )
+}
+
+export function isSafeElement(value: unknown) {
+  return elementSchema.safeParse(value).success
 }
 
 export function isShareableElement(element: ExcalidrawElement) {

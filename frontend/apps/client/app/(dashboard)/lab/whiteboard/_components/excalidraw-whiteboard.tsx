@@ -12,6 +12,7 @@ import {
 import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types"
 import type {
   AppState,
+  ExcalidrawProps,
   ExcalidrawImperativeAPI,
 } from "@excalidraw/excalidraw/types"
 import { ExportIcon } from "@phosphor-icons/react"
@@ -22,6 +23,7 @@ import { useCanvasCursor } from "../_hooks/use-canvas-cursor"
 import { useCanvasSync } from "../_hooks/use-canvas-sync"
 import { useStrokePalette } from "../_hooks/use-stroke-palette"
 import { positionDots } from "../_lib/dot-grid"
+import { keepSafeElements } from "../_lib/safe-paste"
 import { CANVAS_BACKGROUND, EMPTY_SCENE } from "../_lib/scene-store"
 import type { BackgroundMode } from "../_lib/whiteboard-sync"
 import { BackgroundModePicker } from "./background-mode-picker"
@@ -113,6 +115,15 @@ export function ExcalidrawWhiteboard({ bookingId }: { bookingId: string }) {
     elements: readonly ExcalidrawElement[],
     appState: AppState
   ) => {
+    // A pasted one never gets here. This is for opened files and the library.
+    if (elements.some((item) => item.type === "iframe" && !item.isDeleted)) {
+      apiRef.current?.updateScene({
+        elements: elements.filter((item) => item.type !== "iframe"),
+        captureUpdate: CaptureUpdateAction.NEVER,
+      })
+      return
+    }
+
     positionDots(editorRef.current, appState)
     syncCursorView(appState)
     setZenMode(appState.zenModeEnabled)
@@ -150,6 +161,25 @@ export function ExcalidrawWhiteboard({ bookingId }: { bookingId: string }) {
     }
 
     syncChange(elements, appState)
+  }
+
+  const handlePaste: NonNullable<ExcalidrawProps["onPaste"]> = (data) => {
+    if (!data.elements) return true
+    const safe = data.programmaticAPI
+      ? data.elements.filter((element) => element.type !== "iframe")
+      : keepSafeElements(data.elements)
+    if (safe.length < data.elements.length) {
+      // Later, because Excalidraw's own update after a paste would hide it.
+      setTimeout(() =>
+        apiRef.current?.setToast({
+          message: "Part of what you pasted can’t be used on this board.",
+          closable: true,
+        })
+      )
+    }
+    // Excalidraw goes on with this same object.
+    data.elements = safe
+    return safe.length > 0
   }
 
   const clearBoard = () => {
@@ -227,6 +257,9 @@ export function ExcalidrawWhiteboard({ bookingId }: { bookingId: string }) {
           isCollaborating
           handleKeyboardGlobally
           onChange={handleChange}
+          onPaste={handlePaste}
+          // The site blocks outside pages, so a pasted video link stays a link.
+          validateEmbeddable={false}
           onPointerUpdate={handlePointerUpdate}
         >
           <MainMenu>
