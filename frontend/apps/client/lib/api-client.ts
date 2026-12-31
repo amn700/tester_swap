@@ -13,6 +13,16 @@ export class ApiError extends Error {
   }
 }
 
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
+
+// Ids in the address bar can be anything. One that isn't an id can't exist, so
+// this answers like the API would, without sending the request.
+export function requireId(id: string, notFoundCode: string) {
+  if (!UUID.test(id)) {
+    throw new ApiError(404, notFoundCode, "Not found.")
+  }
+}
+
 type ApiRequestOptions = Omit<RequestInit, "body"> & {
   accessToken?: string | null
   json?: unknown

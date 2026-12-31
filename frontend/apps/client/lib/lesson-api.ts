@@ -1,4 +1,4 @@
-import { apiRequest, apiRequestNoContent } from "./api-client"
+import { apiRequest, apiRequestNoContent, requireId } from "./api-client"
 import type { LessonCategory } from "./lesson-categories"
 
 export type LessonStatus = "DRAFT" | "ACTIVE" | "PAUSED"
@@ -47,10 +47,11 @@ export function updateLesson(
   })
 }
 
-export function getLesson(
+export async function getLesson(
   lessonId: string,
   accessToken?: string | null
 ): Promise<Lesson> {
+  requireId(lessonId, "LESSON_NOT_FOUND")
   return apiRequest<Lesson>(`/lessons/${encodeURIComponent(lessonId)}`, {
     accessToken,
   })

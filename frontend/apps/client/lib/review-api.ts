@@ -1,4 +1,4 @@
-import { apiRequest } from "./api-client"
+import { apiRequest, requireId } from "./api-client"
 
 export interface UserReview {
   id: string
@@ -53,11 +53,12 @@ export interface ReviewWriteBody {
   comment?: string
 }
 
-export function getBookingReviews(
+export async function getBookingReviews(
   bookingId: string,
   accessToken: string,
   signal?: AbortSignal
 ): Promise<UserReview[]> {
+  requireId(bookingId, "BOOKING_NOT_FOUND")
   return apiRequest<UserReview[]>(
     `/bookings/${encodeURIComponent(bookingId)}/reviews`,
     { accessToken, signal }

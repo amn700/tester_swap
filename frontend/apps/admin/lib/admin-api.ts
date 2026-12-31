@@ -1,4 +1,4 @@
-import { apiRequest, apiRequestNoContent } from "./api-client"
+import { apiRequest, apiRequestNoContent, requireId } from "./api-client"
 
 export type Page<T> = {
   content: T[]
@@ -100,7 +100,8 @@ export function listMembers(filters: MemberFilters, accessToken: Token, signal?:
   return apiRequest<Page<MemberRow>>(`/admin/users?${query}`, { accessToken, signal })
 }
 
-export function getMember(memberId: string, accessToken: Token, signal?: AbortSignal) {
+export async function getMember(memberId: string, accessToken: Token, signal?: AbortSignal) {
+  requireId(memberId, "USER_NOT_FOUND")
   return apiRequest<Member>(`/admin/users/${id(memberId)}`, { accessToken, signal })
 }
 

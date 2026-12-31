@@ -1,4 +1,4 @@
-import { apiRequest } from "./api-client"
+import { apiRequest, requireId } from "./api-client"
 
 export const DISPLAY_NAME_MAX = 10
 
@@ -67,11 +67,12 @@ export interface PublicUser {
   createdAt: string
 }
 
-export function getPublicUser(
+export async function getPublicUser(
   userId: string,
   accessToken: string,
   signal?: AbortSignal
 ) {
+  requireId(userId, "USER_NOT_FOUND")
   return apiRequest<PublicUser>(`/users/${encodeURIComponent(userId)}`, {
     accessToken,
     signal,

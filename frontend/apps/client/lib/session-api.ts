@@ -1,4 +1,4 @@
-import { apiRequest } from "./api-client"
+import { apiRequest, requireId } from "./api-client"
 
 export type BookingStatus =
   "REQUESTED" | "CONFIRMED" | "COMPLETED" | "CANCELLED"
@@ -123,11 +123,12 @@ export async function getMyBookings(
   }
 }
 
-export function getBooking(
+export async function getBooking(
   bookingId: string,
   accessToken: string,
   signal?: AbortSignal
 ): Promise<Booking> {
+  requireId(bookingId, "BOOKING_NOT_FOUND")
   return apiRequest<Booking>(`/bookings/${encodeURIComponent(bookingId)}`, {
     accessToken,
     signal,

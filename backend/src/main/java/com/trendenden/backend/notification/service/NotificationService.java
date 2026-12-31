@@ -11,6 +11,8 @@ import java.time.Instant;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 @Service
 public class NotificationService {
@@ -29,8 +31,24 @@ public class NotificationService {
         Notification saved = notificationRepository.save(new Notification(userId, type, payload));
         NotificationResponse response = NotificationResponse.from(saved);
 
-        messaging.convertAndSendToUser(userId.toString(), "/queue/notifications", response);
+        afterCommit(() ->
+                messaging.convertAndSendToUser(userId.toString(), "/queue/notifications", response));
         return response;
+    }
+
+    // The browser may answer at once with "mark as read". Sent any earlier, that
+    // request can arrive before the notification is saved and get a 404.
+    private void afterCommit(Runnable send) {
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            send.run();
+            return;
+        }
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                send.run();
+            }
+        });
     }
 
         public Page<NotificationResponse> list(UUID userId, int page, int size) {
